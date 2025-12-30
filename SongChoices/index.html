@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>הג'אם של מיכל וגיורא</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        body { font-family: sans-serif; text-align: center; background: #f0f2f5; direction: rtl; padding: 15px; margin: 0; }
+        .card { background: white; max-width: 500px; margin: 0 auto; padding: 25px; border-radius: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h1 { color: #6200ee; margin-bottom: 5px; }
+        input { width: 90%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 12px; font-size: 16px; }
+        button { padding: 12px 20px; background: #6200ee; color: white; border: none; border-radius: 12px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 10px; font-size: 16px; }
+        .song-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid #eee; text-align: right; }
+        .taken-tag { font-size: 11px; background: #ffd54f; padding: 3px 8px; border-radius: 10px; color: black; font-weight: bold; margin-right: 5px; }
+        #songs-container { text-align: right; max-height: 400px; overflow-y: auto; border: 1px solid #eee; border-radius: 10px; margin-top: 15px; }
+        .badge { background: #ff4081; color: white; padding: 2px 10px; border-radius: 20px; }
+    </style>
+</head>
+<body>
+
+    <div id="login-section" class="card">
+        <h1>🎸 הג'אם של מיכל וגיורא</h1>
+        <p>מי בא לשיר?</p>
+        <input type="text" id="user-input" placeholder="השם שלך...">
+        <button onclick="login()">כניסה</button>
+    </div>
+
+    <div id="main-section" class="card" style="display:none;">
+        <h2 id="hello"></h2>
+        <p>נשארו לך <span id="count" class="badge">4</span> בחירות</p>
+        <input type="text" id="search" oninput="draw()" placeholder="🔍 חפש שיר...">
+        <div id="songs-container">טוען רשימה...</div>
+        <button onclick="location.reload()" style="background:#4caf50;">✅ סיימתי!</button>
+    </div>
+
+<script>
+    // הגדרה בסיסית של מסד נתונים
+    const config = { databaseURL: "https://giora-michal-jam-default-rtdb.firebaseio.com/" };
+    if (!firebase.apps.length) firebase.initializeApp(config);
+    const db = firebase.database().ref('picks');
+
+    const songs = ["A Day in the life - Beatles", "Africa - Toto", "Alive - Pearl Jam", "All my loving - Beatles", "All out of love - Air supply", "Angels - Robbie Williams", "Another Brick In The Wall - Pink Floyd", "Another one bites the dust - Queen", "Baby Can I Hold You - Tracy Chapman", "Back To Black - Amy House", "Beat It - Michael Jackson", "Bed of roses - Bon Jovi", "Black magic woman - Santana", "Bohemian Rhapsody - Queen", "Born To Be Wild - Steepenwolf", "Brothers In Arms - Dire Straits", "Californication - Red Hot Chili Peppers", "Careless whisper - George Michael", "Come together - Beatles", "Comfortably numb - Pink Floyd", "Crazy - Aerosmith", "Creep - Radiohead", "Don't look back in anger - OASIS", "Don't speak - No doubt", "Every Breath You Take - The Police", "Eye Of The Tiger - Survivor", "Feel - Robbie Williams", "Flowers - Miley Cyrus", "Free fallin' - Tom petty", "Hotel California - Eagles", "I want to break free - Queen", "Imagine - John Lennon", "Let it be - Beatles", "Losing My Religion - R.E.M", "One - U2", "Purple rain - Prince", "Shallow - Lady Gaga", "Summer Of 69 - Bryan Adams", "Sweet Child O Mine - Guns N' Roses", "Yesterday - Beatles", "Zombie - Cranberries", "אהבה - דניאל סלומון", "אהבה קצרה - מאיר בנאי", "אהובתי - משינה", "אוהב להיות בבית - אריק איינשטיין", "אז למה לי פוליטיקה עכשיו - משינה", "אחד אלוהים - איפה הילד", "אחכה לך בשדות - משינה", "אחלום לנצח - ד\"ר קספר", "אחרי עשרים שנה - שמוליק קראוס", "איך הוא שר - דני רובס", "איך שגלגל מסתובב - שמוליק קראוס", "אין לך מה לדאוג - עוזי פוקס", "אין מקום אחר - משינה", "אין עוד יום - גידי גוב", "אלוף העולם - חנן בן ארי", "אלף כבאים - דודה", "אני ואתה - אריק איינשטיין", "אני שוב מתאהב - גידי גוב", "אצלך בעולם - מאיר בנאי", "את לא כמו כולם - משינה", "באה מאהבה - יהודית רביץ", "בוקר טוב עולם - אבטיפוס", "בוקר של חמסין - מני בגר", "במרחק נגיעה מכאן - יזהר אשדות", "בני ילד רע - ריקי גל", "גאולה - חמי רודנר", "גיבור גדול - סי היימן", "ג'סיקה - אתניקס", "דם חם - שרי", "דמיון חופשי - יצחק קלפטר", "הגלשן שלי - דני סנדרסון", "הולך נגד הרוח - שלום חנוך", "היי לוליטה - גידי גוב", "הכוס הכחולה - עברי לידר", "תתארו לכם - שלמה ארצי"].sort();
+    
+    let picks = [];
+    let me = "";
+
+    function login() {
+        me = document.getElementById('user-input').value.trim();
+        if(!me) return alert("שם בבקשה...");
+        document.getElementById('login-section').style.display = 'none';
+        document.getElementById('main-section').style.display = 'block';
+        document.getElementById('hello').innerText = "שלום " + me;
+        
+        db.on('value', snap => {
+            const data = snap.val();
+            picks = data ? Object.values(data) : [];
+            draw();
+        });
+    }
+
+    function draw() {
+        const cont = document.getElementById('songs-container');
+        const q = document.getElementById('search').value.toLowerCase();
+        const myPicks = picks.filter(p => p.u === me);
+        document.getElementById('count').innerText = 4 - myPicks.length;
+        cont.innerHTML = "";
+
+        songs.forEach(s => {
+            if(q && !s.toLowerCase().includes(q)) return;
+            const p = picks.find(x => x.s === s);
+            const isMine = p && p.u === me;
+            const isTaken = p && !isMine;
+
+            const div = document.createElement('div');
+            div.className = "song-item";
+            div.innerHTML = `
+                <div style="flex-grow:1;">${s} ${isTaken ? `<span class="taken-tag">תפוס (${p.u})</span>` : ''}</div>
+                <button onclick="toggle('${s.replace(/'/g,"\\'")}')" 
+                style="width:80px; padding:8px; background:${isMine?'#ff4081':(isTaken?'#ccc':'#6200ee')}"
+                ${isTaken || (myPicks.length>=4 && !isMine)?'disabled':''}>${isMine?'ביטול':'בחר'}</button>
+            `;
+            cont.appendChild(div);
+        });
+    }
+
+    async function toggle(songName) {
+        const myPick = picks.find(p => p.s === songName && p.u === me);
+        if(myPick) {
+            const snap = await db.once('value');
+            snap.forEach(child => {
+                if(child.val().s === songName && child.val().u === me) child.ref.remove();
+            });
+        } else {
+            db.push({s: songName, u: me, t: Date.now()});
+        }
+    }
+</script>
+</body>
+</html>
